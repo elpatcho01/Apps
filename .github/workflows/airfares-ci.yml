@@ -59,8 +59,14 @@ jobs:
           FARE_PROVIDER: mock
           PYTHONPATH: src
         run: |
-          python -m ukairfares.pull --scrape-date 2026-08-11 --dry-run-out /tmp/dry.ndjson
+          # An ordinary collection day: one row per route and window.
+          python -m ukairfares.pull --scrape-date 2026-08-18 --dry-run-out /tmp/dry.ndjson
           test "$(wc -l < /tmp/dry.ndjson)" -eq 44
+          # A collection month's index day: the same 44 expected departures, plus
+          # the hedge departures priced against an unconfirmed calendar (sql/011).
+          python -m ukairfares.pull --scrape-date 2026-12-15 --dry-run-out /tmp/hedge.ndjson
+          test "$(grep -c '"departure_basis": "expected"' /tmp/hedge.ndjson)" -eq 44
+          test "$(grep -c '"departure_basis": "alternative"' /tmp/hedge.ndjson)" -gt 0
 
   # Validates workflow SYNTAX AND EXPRESSIONS, which pytest cannot.
   #
