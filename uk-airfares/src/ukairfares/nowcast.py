@@ -70,7 +70,16 @@ import statistics as st
 import sys
 from typing import Any, Iterable, Mapping, Sequence
 
-from .onscal import in_collection_window, target_departure_date
+from .onscal import (  # noqa: F401 - re-exported: the calendar lives in onscal
+    CONFIRMED_INDEX_DAYS,
+    RELEASE_DATES,
+    RELEASE_GAP,
+    expected_index_day,
+    in_collection_window,
+    release_index_day,
+    rule_index_day,
+    target_departure_date,
+)
 from .pull import choose_ordinal
 
 log = logging.getLogger("ukairfares.nowcast")
@@ -84,45 +93,8 @@ NEEDED = ("D7MB", "CZFN", "CHBR", "DOCW")
 #: Fares were largely imputed and travel restricted; neither year is a guide.
 COVID_YEARS = frozenset({2020, 2021})
 
-#: Index days ONS have stated, or that follow exactly from what they stated.
-CONFIRMED_INDEX_DAYS: dict[YM, dt.date] = {
-    # December 2015 bulletin: data "collected on and around 15 December 2015".
-    (2015, 12): dt.date(2015, 12, 15),
-    # December 2020 bulletin: "Index date for December: 15 December 2020".
-    (2020, 12): dt.date(2020, 12, 15),
-    # November 2022 bulletin: "Index date for November: 8 November 2022" -- the
-    # 2nd Tuesday kept although it fell on the 8th.
-    (2022, 11): dt.date(2022, 11, 8),
-    # December 2022 bulletin: "Index date for December: 13 December 2022".
-    (2022, 12): dt.date(2022, 12, 13),
-    # ONS, December 2025 release: in December 2024 "the return date for the
-    # European flights ... was Christmas Eve" -> departed 10 December.
-    (2024, 12): dt.date(2024, 12, 10),
-    # Same release: December 2025 European return was 23 December -> 9 December.
-    (2025, 12): dt.date(2025, 12, 9),
-    # July 2026 bulletin: "collected on or around 14 July 2026".
-    (2026, 7): dt.date(2026, 7, 14),
-    # September 2026 bulletin, read by the reconcile run of 21 October: "collected
-    # on or around 15 September 2026" -- the 2nd Tuesday was the 8th.
-    (2026, 9): dt.date(2026, 9, 15),
-    # October 2026 bulletin, reconcile run of 18 November: "13 October 2026".
-    (2026, 10): dt.date(2026, 10, 13),
-}
-
-#: CPI release dates by data month. Future entries are ONS's announced, confirmed
-#: dates; past ones exist so a test can check the 36-day link against stated days.
-RELEASE_DATES: dict[YM, dt.date] = {
-    (2020, 12): dt.date(2021, 1, 20),
-    (2022, 11): dt.date(2022, 12, 14),
-    (2022, 12): dt.date(2023, 1, 18),
-    (2024, 12): dt.date(2025, 1, 15),
-    (2025, 12): dt.date(2026, 1, 21),   # the 43-day exception; stated day wins
-    (2026, 9): dt.date(2026, 10, 21),
-    (2026, 10): dt.date(2026, 11, 18),
-    (2026, 11): dt.date(2026, 12, 16),  # ONS release calendar, confirmed
-    (2026, 12): dt.date(2027, 1, 20),   # ONS release calendar, confirmed
-}
-RELEASE_GAP = dt.timedelta(days=36)
+# The ONS calendar (stated index days, announced releases, the fallback rule)
+# lives in onscal, so that collection and this module read one set of dates.
 
 FIRST_BACKTEST_YEAR = 2010
 FIRST_DATA_YEAR = 2002     # air fares were collected quarterly before 2001
@@ -188,27 +160,11 @@ POLICY: tuple[Adjustment, ...] = (
 
 
 # --- Calendar ----------------------------------------------------------------
-def rule_index_day(year: int, month: int) -> dt.date:
-    """Fallback: the Tuesday on the 9th-15th; November keeps its 2nd Tuesday."""
-    first = dt.date(year, month, 1)
-    second = first + dt.timedelta(days=(1 - first.weekday()) % 7 + 7)
-    if second.day == 8 and month != 11:
-        return second + dt.timedelta(days=7)
-    return second
-
-
-def release_index_day(year: int, month: int) -> dt.date | None:
-    release = RELEASE_DATES.get((year, month))
-    return release - RELEASE_GAP if release else None
-
-
 def index_day(year: int, month: int,
               overrides: Mapping[YM, dt.date] | None = None) -> dt.date:
     if overrides and (year, month) in overrides:
         return overrides[(year, month)]
-    return (CONFIRMED_INDEX_DAYS.get((year, month))
-            or release_index_day(year, month)
-            or rule_index_day(year, month))
+    return expected_index_day(year, month)
 
 
 def late_christmas(year: int, overrides: Mapping[YM, dt.date] | None = None) -> bool:

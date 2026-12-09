@@ -85,6 +85,9 @@ WHERE scrape_date = @scrape_date
   AND run_id = (SELECT run_id FROM latest_run)
   AND status = 'ok'
   AND price_gbp IS NOT NULL
+  -- One departure per route and window: the hedge rows of sql/011 are a second
+  -- trip, and averaging them in would reconstruct neither.
+  AND COALESCE(departure_basis, 'expected') = 'expected'
 """
 
 NEAREST_DATE_QUERY = """

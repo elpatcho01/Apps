@@ -265,6 +265,150 @@ def legs_for(
         )
 
 
+# --- Which departure ONS will price -----------------------------------------
+#
+# `legs_for` copies the COLLECTION day's Tuesday-of-month onto the target month:
+# a 3rd-Tuesday scrape prices the 3rd Tuesday 1/3/6 months on. ONS do not work
+# that way. They collect on the index day of the collection month, for flights
+# departing on the index day of the target month -- and index days do not keep
+# their ordinal from month to month (15 Dec 2026 is a 3rd Tuesday, 12 Jan 2027
+# a 2nd). Measured over everything collected to 30 Nov 2026, the copied ordinal
+# priced ONS's exact quote for 53% of the basket, the right flight a few days
+# off for 31%, and missed 17% outright.
+#
+# So collection now targets each month's expected ONS index day directly, from
+# the same calendar the nowcast uses.
+
+#: Index days ONS have stated in a bulletin, or that follow exactly from what
+#: they stated. These are settled: no hedge is priced against them.
+CONFIRMED_INDEX_DAYS: dict[tuple[int, int], dt.date] = {
+    # December 2015 bulletin: data "collected on and around 15 December 2015".
+    (2015, 12): dt.date(2015, 12, 15),
+    # December 2020 bulletin: "Index date for December: 15 December 2020".
+    (2020, 12): dt.date(2020, 12, 15),
+    # November 2022 bulletin: "Index date for November: 8 November 2022" -- the
+    # 2nd Tuesday kept although it fell on the 8th.
+    (2022, 11): dt.date(2022, 11, 8),
+    # December 2022 bulletin: "Index date for December: 13 December 2022".
+    (2022, 12): dt.date(2022, 12, 13),
+    # ONS, December 2025 release: in December 2024 "the return date for the
+    # European flights ... was Christmas Eve" -> departed 10 December.
+    (2024, 12): dt.date(2024, 12, 10),
+    # Same release, and the December 2025 bulletin: "collected on or around
+    # 9 December 2025".
+    (2025, 12): dt.date(2025, 12, 9),
+    # July 2026 bulletin: "collected on or around 14 July 2026".
+    (2026, 7): dt.date(2026, 7, 14),
+    # September 2026 bulletin (reconcile run of 21 October 2026): "collected on
+    # or around 15 September 2026" -- the 2nd Tuesday was the 8th.
+    (2026, 9): dt.date(2026, 9, 15),
+    # October 2026 bulletin (reconcile run of 18 November 2026): "13 October 2026".
+    (2026, 10): dt.date(2026, 10, 13),
+}
+
+#: CPI release dates by data month. Future entries are ONS's announced, confirmed
+#: dates; past ones are here so a test can check the 36-day link against stated
+#: index days. Add each new month as ONS schedule it.
+RELEASE_DATES: dict[tuple[int, int], dt.date] = {
+    (2020, 12): dt.date(2021, 1, 20),
+    (2022, 11): dt.date(2022, 12, 14),
+    (2022, 12): dt.date(2023, 1, 18),
+    (2024, 12): dt.date(2025, 1, 15),
+    (2025, 12): dt.date(2026, 1, 21),   # the one 43-day gap; the stated day wins
+    (2026, 9): dt.date(2026, 10, 21),
+    (2026, 10): dt.date(2026, 11, 18),
+    (2026, 11): dt.date(2026, 12, 16),  # ONS release calendar, confirmed
+    (2026, 12): dt.date(2027, 1, 20),   # ONS release calendar, confirmed
+}
+
+#: Release day minus index day: a Wednesday five weeks after a Tuesday.
+RELEASE_GAP = dt.timedelta(days=36)
+
+
+def rule_index_day(year: int, month: int) -> dt.date:
+    """Fallback: the Tuesday on the 9th-15th; November keeps its 2nd Tuesday.
+
+    Fits every stated index day. When the 2nd Tuesday is the 8th, ONS moved to
+    the 15th in December 2015, December 2020 and September 2026; they kept the
+    8th once, in November 2022, when the 15th would have put the release on 21
+    December.
+    """
+    first = dt.date(year, month, 1)
+    second = first + dt.timedelta(days=(1 - first.weekday()) % 7 + 7)
+    if second.day == 8 and month != 11:
+        return second + dt.timedelta(days=7)
+    return second
+
+
+def release_index_day(year: int, month: int) -> dt.date | None:
+    """The index day implied by an announced release date, if there is one."""
+    release = RELEASE_DATES.get((year, month))
+    return release - RELEASE_GAP if release else None
+
+
+def expected_index_day(year: int, month: int) -> dt.date:
+    """Best available index day: stated, then release-implied, then the rule."""
+    return (CONFIRMED_INDEX_DAYS.get((year, month))
+            or release_index_day(year, month)
+            or rule_index_day(year, month))
+
+
+def alternative_index_day(year: int, month: int) -> dt.date | None:
+    """The other candidate Tuesday, for when the expected one turns out wrong.
+
+    None once ONS have stated the day, or when the expected day is neither the
+    2nd nor the 3rd Tuesday.
+    """
+    if (year, month) in CONFIRMED_INDEX_DAYS:
+        return None
+    expected = expected_index_day(year, month)
+    second, third = candidate_index_days(year, month)
+    if expected == second:
+        return third
+    if expected == third:
+        return second
+    return None
+
+
+#: Collection days either side of the collection month's expected index day on
+#: which the alternative departure is priced as well. That day is when ONS take
+#: their quotes; one day each side covers a late or early collection and costs
+#: about 130 extra searches a month (~18%).
+HEDGE_DAYS = 1
+
+
+def ons_legs(collection_day: dt.date, haul: HaulCategory,
+             hedge_days: int = HEDGE_DAYS) -> Iterator[tuple[Leg, str]]:
+    """What to price on one collection day, each leg tagged with its basis.
+
+    "expected": the target month's expected ONS index day, priced every day, so
+    the scrape on ONS's own collection day is like-for-like with their quote and
+    the days around it average out daily noise.
+
+    "alternative": the target month's other candidate Tuesday, priced only near
+    the collection month's index day and only while the target day is unsettled.
+    It exists so that a wrong calendar costs a week of precision, not the quote.
+    """
+    collect_index = expected_index_day(collection_day.year, collection_day.month)
+    hedge_today = abs((collection_day - collect_index).days) <= hedge_days
+    for months in ADVANCE_MONTHS[haul]:
+        target = add_months(collection_day.replace(day=1), months)
+        departures = [(expected_index_day(target.year, target.month), "expected")]
+        alternative = alternative_index_day(target.year, target.month)
+        if hedge_today and alternative is not None:
+            departures.append((alternative, "alternative"))
+        for dep, basis in departures:
+            yield Leg(
+                haul=haul,
+                months_ahead=months,
+                departure_date=dep,
+                return_date=return_date(dep, haul),
+                days_out=NOMINAL_DAYS_OUT[months],
+                days_out_actual=(dep - collection_day).days,
+                index_day_ordinal=index_day_ordinal(dep) or 0,
+            ), basis
+
+
 def index_month_departure(departure: dt.date) -> dt.date:
     """Departure-month attribution: the fare belongs to the month it departs."""
     return departure.replace(day=1)

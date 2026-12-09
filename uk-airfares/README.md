@@ -426,6 +426,42 @@ days 15 Sep, 13 Oct, 17 Nov, 8 Dec):
   on four days only (8–11 Sep), and the long-haul ones under the old 09:00
   target.
 
+### From December 2026: collection prices the departure ONS will price
+
+ONS collect on the **collection month's** index day, for flights departing on the
+**target month's** index day, 1, 3 or 6 months later. Until December 2026 the pull
+copied the collection day's Tuesday-of-month forward instead: a 3rd-Tuesday scrape
+priced the 3rd Tuesday of the target month. Index days don't keep their ordinal
+from month to month (15 Dec 2026 is a 3rd Tuesday, 12 Jan 2027 a 2nd), so the
+copy only matched ONS when two months happened to agree. Measured over
+everything collected to 30 November 2026, by basket weight:
+
+| | Share | Meaning |
+|---|---|---|
+| Exact | 53% | ONS's departure, priced on ONS's collection day |
+| Near | 31% | ONS's departure, priced 4–6 days from their collection day |
+| Missing | 17% | ONS's departure never priced; all from the panel starting on 17 August, after August's collection day |
+
+Now every collection day prices each target month's **expected ONS index day**
+(`onscal.expected_index_day`: a stated date, else the announced release date
+minus 36 days, else the fallback rule). So the scrape on ONS's own collection day
+is like-for-like with their quote, and the rest of the window averages out daily
+noise around it.
+
+On the collection month's index day and one day either side, the pull also
+prices the target month's **other** candidate Tuesday, while that month's index
+day is unconfirmed. That's about 130 extra searches a month. Those rows carry
+`departure_basis = 'alternative'` (sql/011), so a wrong calendar costs a week of
+precision rather than the quote. `current_scrapes`, and everything built on it
+(digest, reconciliation, matched-model, banks), excludes them, so nothing
+averages two trips. `current_scrapes_all` keeps them. The export's per-departure
+sections (schema 5) read it, because they group by departure date and never mix
+the two.
+
+To keep collection on ONS's dates, **add each month to `onscal.RELEASE_DATES` as
+ONS schedule it**. A new release date moves the expected departure for that
+month from the fallback rule to the release arithmetic.
+
 ### Two live measurement problems, both found this way
 
 Placing the first two index months on the ONS calendar and checking each step
@@ -620,7 +656,7 @@ exchanging a token for your credentials — do not omit it.
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest                                    # 494 tests, no network
+python -m pytest                                    # 580 tests, no network
 DRY_RUN=1 FARE_PROVIDER=mock PYTHONPATH=src \
   python -m ukairfares.pull --scrape-date 2026-08-11 --dry-run-out /tmp/dry.ndjson
 ```
@@ -1392,7 +1428,7 @@ one release that broke the 36 days; its index day was already inside the
 9th–15th, so the stated day wins there. Tests assert that the three sources
 agree wherever more than one exists. December 2026 is the move-off-the-8th case,
 and its confirmed 20 January release fits the 15th, so the nowcast prices
-**15 December**. The calendar that drove collection had assumed 8 December.
+**15 December**. Collection had assumed 8 December until it moved to this calendar (see "From December 2026" above).
 
 This history has its own trap. For a day, this module used "the 2nd Tuesday,
 except an early December", built from too few cases. It put September 2026 on
@@ -1513,7 +1549,7 @@ uk-airfares/
 │   ├── export.py       Analytics JSON — how data leaves BigQuery
 │   ├── nowcast.py      RPI fares forecast: backtested, policy-adjusted, scraping-scored
 │   └── providers/      base.py · serpapi.py · travelpayouts.py · mock.py
-└── tests/              543 tests, no network required
+└── tests/              580 tests, no network required
 ```
 
 ## Non-goals

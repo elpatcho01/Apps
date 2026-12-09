@@ -61,7 +61,10 @@ log = logging.getLogger("ukairfares.export")
 #: and index-day ordinal each row priced, and `routes_by_index_month` splits on
 #: them instead of reporting MIN(departure_date). See "The 12 September step was
 #: a departure-date switch" in the README.
-SCHEMA_VERSION = 4
+#: 5 — those two sections read `current_scrapes_all` and carry `departure_basis`,
+#: so the hedge departures priced from December 2026 (sql/011) are visible next to
+#: the expected ones, each in its own row.
+SCHEMA_VERSION = 5
 
 DEFAULT_OUT = pathlib.Path("reports/data/analytics.json")
 
@@ -115,6 +118,7 @@ DAILY_BY_SERIES = """
 SELECT
   scrape_date, haul_category, months_ahead,
   departure_date, index_day_ordinal,
+  COALESCE(departure_basis, 'expected') AS departure_basis,
   COUNTIF(status = 'ok')      AS ok,
   COUNTIF(status = 'no_data') AS no_data,
   COUNTIF(status = 'error')   AS errors,
@@ -136,8 +140,8 @@ SELECT
   COUNTIF(status = 'ok' AND selection_margin_minutes IS NULL)
                                                       AS sole_candidate
 FROM `{view}`
-GROUP BY 1, 2, 3, 4, 5
-ORDER BY 1, 2, 3, 4, 5
+GROUP BY 1, 2, 3, 4, 5, 6
+ORDER BY 1, 2, 3, 4, 5, 6
 """
 
 # --- Per-route latest snapshot ------------------------------------------------
@@ -185,6 +189,7 @@ ROUTES_BY_INDEX_MONTH = """
 SELECT
   index_month_departure, departure_date, index_day_ordinal,
   route, haul_category, months_ahead,
+  COALESCE(departure_basis, 'expected') AS departure_basis,
   COUNT(*)                     AS days,
   MIN(scrape_date)             AS first_scrape_date,
   MAX(scrape_date)             AS last_scrape_date,
@@ -199,7 +204,7 @@ SELECT
   ROUND(AVG(selection_margin_minutes))                AS mean_selection_margin
 FROM `{view}`
 WHERE index_month_departure IS NOT NULL
-GROUP BY 1, 2, 3, 4, 5, 6
+GROUP BY 1, 2, 3, 4, 5, 6, 7
 ORDER BY 1, 2, 5, 4, 6
 """
 
@@ -252,6 +257,9 @@ def build_export(reader, config: Config, *, generated: dt.datetime | None = None
     """Assemble the export. Never raises for a query failure."""
     generated = generated or dt.datetime.now(dt.timezone.utc)
     view = config.table_ref("current_scrapes")
+    # Per-departure sections group by departure date, so they can carry the hedge
+    # rows without mixing two trips; everything else reads one trip per route.
+    view_all = config.table_ref("current_scrapes_all")
     published = config.table_ref("ons_published_index")
 
     out: dict[str, Any] = {
@@ -269,10 +277,10 @@ def build_export(reader, config: Config, *, generated: dt.datetime | None = None
         "published_series": lambda: _rows(reader, PUBLISHED_SERIES.format(published=published)),
         "mm23_series": lambda: _rows(reader, MM23_SERIES.format(
             mm23=config.table_ref("ons_mm23_series"))),
-        "daily_by_series": lambda: _rows(reader, DAILY_BY_SERIES.format(view=view)),
+        "daily_by_series": lambda: _rows(reader, DAILY_BY_SERIES.format(view=view_all)),
         "latest_routes": lambda: _rows(reader, LATEST_ROUTES.format(view=view)),
         "routes_by_index_month": lambda: _rows(
-            reader, ROUTES_BY_INDEX_MONTH.format(view=view)),
+            reader, ROUTES_BY_INDEX_MONTH.format(view=view_all)),
         "reconstructions": lambda: _rows(reader, RECONSTRUCTIONS.format(
             index_table=config.index_ref)),
     }
