@@ -53,8 +53,12 @@ SHARED: dict[str, tuple[tuple[str, ...], dict[str, str]]] = {
     ),
     "bq": (
         ("__init__", "_json_default", "_to_query_param", "append", "build_writer",
-         "chunked", "ensure_tables", "query"),
-        {"ensure_dataset": "the dataset description names the project"},
+         "chunked", "query"),
+        {"ensure_dataset": "the dataset description names the project",
+         "ensure_tables": "airfares retries a migration when BigQuery's table-"
+                          "metadata rate limit trips (2026-09-12, a five-ALTER "
+                          "migration); hotels has not hit it. A port candidate, "
+                          "not a divergence to keep"},
     ),
     "onscal": (
         ("add_months", "candidate_index_days", "index_day_ordinal",

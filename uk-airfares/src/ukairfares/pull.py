@@ -38,11 +38,12 @@ from .config import Config, ConfigError, PIPELINE_VERSION
 from .onscal import (
     Leg,
     candidate_index_days,
+    expected_index_day,
     in_collection_window,
     index_day_ordinal,
     index_month_collection,
     index_month_departure,
-    legs_for,
+    ons_legs,
     target_departure_time_for,
 )
 from .panel import Route
@@ -59,7 +60,11 @@ def _gha_notice(level: str, message: str) -> None:
 
 
 def choose_ordinal(scrape_date: dt.date) -> int:
-    """Which index-day hypothesis this scrape stands in for.
+    """Which index-day hypothesis a scrape stood in for, before December 2026.
+
+    No longer drives collection (see onscal.ons_legs); kept because it is how a
+    row written before then, in an export without departure_date, is mapped back
+    to the departure it priced.
 
     Before ONS confirm the month's index day, both the 2nd and 3rd Tuesday are
     live. We attribute each scrape to whichever candidate it is nearer, so that
@@ -96,6 +101,8 @@ def _base_row(
         "months_ahead": leg.months_ahead,
         "index_day_ordinal": leg.index_day_ordinal,
         "departure_date": leg.departure_date,
+        # Overwritten by run_pull for hedge legs; see sql/011.
+        "departure_basis": "expected",
         "return_date": leg.return_date,
         "index_month_hyp": index_month_departure(leg.departure_date),
         "index_month_departure": index_month_departure(leg.departure_date),
@@ -112,6 +119,7 @@ def _base_row(
         "n_quotes_considered": 0,
         "candidate_basis": None,
         "selected_airline": None,
+        "selected_flight_number": None,
         "selected_departure_ts": None,
         "quote_found_at": None,
         "error_message": None,
@@ -196,6 +204,10 @@ def _row_from_result(row: dict[str, Any], result, target_time: dt.time) -> dict[
         row["price_gbp"] = chosen.price
         row["currency_raw"] = chosen.currency
         row["selected_airline"] = chosen.airline
+        # The identity that survives a date change, and the key matched-model
+        # pricing would track across months. The provider already parses it; the
+        # row builder was discarding it.
+        row["selected_flight_number"] = chosen.flight_number
         row["selected_departure_ts"] = chosen.departure_at
         row["quote_found_at"] = chosen.found_at
     if sel.cheapest is not None:
@@ -220,7 +232,9 @@ def run_pull(
     scrape_date = scrape_date or dt.date.today()
     scrape_ts = dt.datetime.now(dt.timezone.utc)
     run_id = uuid.uuid4().hex
-    ordinal = choose_ordinal(scrape_date)
+    # This month's expected ONS index day: when ONS take their quotes, and so the
+    # day around which the hedge departures are priced (onscal.ons_legs).
+    collect_index = expected_index_day(scrape_date.year, scrape_date.month)
     routes = routes if routes is not None else panel.PANEL
 
     if provider is None:
@@ -255,19 +269,22 @@ def run_pull(
         log.warning("ALLOW_MOCK_WRITES set -- writing SYNTHETIC fares to %s", config.scrapes_ref)
 
     log.info(
-        "run %s | scrape_date=%s | index-day hypothesis: %s Tuesday | %d routes | provider=%s",
+        "run %s | scrape_date=%s | this month's expected ONS index day: %s | %d routes | provider=%s",
         run_id,
         scrape_date,
-        {2: "2nd", 3: "3rd"}[ordinal],
+        collect_index,
         len(routes),
         provider.name,
     )
 
+    # Each target month's expected ONS index day, priced on every collection day
+    # -- not the collection day's own Tuesday-of-month copied forward, which is
+    # what this did until December 2026 and which priced ONS's exact quote for
+    # only about half the basket. See onscal.ons_legs.
     rows: list[dict[str, Any]] = []
     for route in routes:
-        for leg in legs_for(scrape_date, route.haul, ordinal):
-            rows.append(
-                collect_one(
+        for leg, basis in ons_legs(scrape_date, route.haul):
+            row = collect_one(
                     provider,
                     route,
                     leg,
@@ -275,16 +292,21 @@ def run_pull(
                     scrape_ts=scrape_ts,
                     scrape_date=scrape_date,
                     currency=config.currency,
-                    # Per haul, not one constant: see TARGET_DEPARTURE_TIME_BY_HAUL.
-                    # An explicit TARGET_DEPARTURE_TIME in the environment still
-                    # overrides for every haul, which is what makes the
-                    # one-time-versus-several question testable.
+                    # Per route where its bank has been measured, else per haul.
+                    # The departure bank is a property of the sector: LHR-CPT is
+                    # an overnight that leaves at 18:25, LHR-JFK leaves at 11:55,
+                    # and no single clock time serves both. An explicit
+                    # TARGET_DEPARTURE_TIME in the environment still overrides
+                    # everything, which keeps the one-time-versus-several
+                    # question testable.
                     target_time=target_departure_time_for(
-                        route.haul, config.target_departure_time_override
+                        route.haul, config.target_departure_time_override,
+                        route=route.code,
                     ),
                     backoff=backoff,
                 )
-            )
+            row["departure_basis"] = basis
+            rows.append(row)
 
     counts = {"ok": 0, "no_data": 0, "error": 0}
     for row in rows:
@@ -300,7 +322,8 @@ def run_pull(
     summary = {
         "run_id": run_id,
         "scrape_date": scrape_date.isoformat(),
-        "index_day_ordinal": ordinal,
+        "expected_index_day": collect_index.isoformat(),
+        "alternatives": sum(r["departure_basis"] == "alternative" for r in rows),
         "provider": provider.name,
         "rows": total,
         "written": written,

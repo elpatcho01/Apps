@@ -55,7 +55,7 @@ LIVE_SHAPED = {
         published_values=678,
         published_first=dt.date(2016, 1, 1), published_last=dt.date(2026, 2, 1),
     )],
-    "WHERE is_current AND index_value IS NOT NULL": [
+    "PARTITION BY index_month, haul_category, months_ahead": [
         dict(index_month=dt.date(2019, 6, 1), haul_category="european",
              months_ahead=1, index_value=224.92, basis="annual_january_100"),
     ],
@@ -64,6 +64,12 @@ LIVE_SHAPED = {
              ok=8, no_data=0, errors=0, mean_price_gbp=122.0, median_price_gbp=110.0,
              geomean_price_gbp=118.4, mean_cheapest_gbp=91.0, mean_mins_off_target=47.0,
              mean_quotes=7.6, mean_considered=3.1),
+    ],
+    "PARTITION BY period, cdid": [
+        dict(period=dt.date(2026, 8, 1), cdid="D7MB", value=6.2,
+             kind="monthly_rate", measure="cpi"),
+        dict(period=dt.date(1987, 1, 1), cdid="CHBR", value=100.0,
+             kind="index", measure="rpi"),
     ],
     "WHERE scrape_date = (SELECT d FROM latest)": [
         dict(scrape_date=dt.date(2026, 8, 17), route="LHR-EDI", haul_category="domestic",
@@ -84,8 +90,8 @@ class TestAlwaysLands:
         data = build_export(FakeReader({"": RuntimeError("bigquery is down")}), _config())
         assert data["schema_version"] == SCHEMA_VERSION
         assert set(data["errors"]) == {
-            "coverage", "published_series", "daily_by_series",
-            "latest_routes", "reconstructions",
+            "coverage", "published_series", "mm23_series", "daily_by_series",
+            "latest_routes", "routes_by_index_month", "reconstructions",
         }
         assert data["published_series"] == []
 
@@ -100,6 +106,50 @@ class TestAlwaysLands:
         data = build_export(FakeReader(), _config())
         assert data["errors"] == {}
         assert data["coverage"] == {}
+
+
+class TestVintageDeduplication:
+    """Shipping two values for one month with no way to tell which is current.
+
+    `is_current` reads like a dedup flag but cannot be one: the table is
+    append-only and every backfill run writes TRUE, with nothing going back to
+    clear the superseded vintage. A second run of the same release therefore
+    doubled the export -- 2004 rows for 1326 distinct keys, 678 doubled. The
+    values matched, so nothing was miscomputed; the next real ONS revision would
+    have arrived as two different values for one key instead.
+    """
+
+    def test_the_published_series_query_deduplicates_on_the_vintage(self):
+        reader = FakeReader(LIVE_SHAPED)
+        build_export(reader, _config())
+        published = next(q for q in reader.queries
+                         if "PARTITION BY index_month" in q)
+        assert "ROW_NUMBER() OVER" in published
+        assert "ORDER BY fetched_ts DESC" in published
+        assert "is_current" not in published, (
+            "is_current cannot deduplicate; relying on it is the bug")
+
+    def test_the_coverage_count_is_distinct_keys_not_rows(self):
+        """The digest prints this number; it read 2004 for a 1326-value release."""
+        reader = FakeReader(LIVE_SHAPED)
+        build_export(reader, _config())
+        coverage = next(q for q in reader.queries if "panel_rows" in q)
+        assert "COUNT(DISTINCT" in coverage.split("published_values")[0].rsplit("panel_last_day",1)[-1]
+        assert "WHERE is_current" not in coverage
+
+    def test_the_mm23_query_deduplicates_the_same_way(self):
+        reader = FakeReader(LIVE_SHAPED)
+        build_export(reader, _config())
+        mm23_query = next(q for q in reader.queries if "PARTITION BY period, cdid" in q)
+        assert "ROW_NUMBER() OVER" in mm23_query
+        assert "ORDER BY fetched_ts DESC" in mm23_query
+
+    def test_the_published_record_reaches_the_export(self):
+        """The point of the whole change: queryable, not quoted from prose."""
+        data = build_export(FakeReader(LIVE_SHAPED), _config())
+        cdids = {r["cdid"] for r in data["mm23_series"]}
+        assert cdids == {"D7MB", "CHBR"}
+        assert {r["measure"] for r in data["mm23_series"]} == {"cpi", "rpi"}
 
 
 class TestJsonSafety:
@@ -142,6 +192,115 @@ class TestShape:
         data = build_export(FakeReader(LIVE_SHAPED), _config())
         for key in ("generated_ts", "pipeline_version", "project", "dataset"):
             assert data[key], f"{key} missing — a stale export must be recognisable"
+
+
+class TestPerRouteHistory:
+    """`latest_routes` alone cannot answer "which routes moved between months?".
+
+    That blocked two investigations in one day. LHR-SIN priced 2.9x its own
+    cheapest comparable fare and there was no way to see whether it had always
+    done so; then European 1-month stepped +18% on the cheapest measure -- above
+    its 19-year maximum -- and the export could not say whether that was spread
+    across all nine routes or two leisure routes catching October half-term.
+    Both are answerable from BigQuery and neither was answerable from the file
+    the pipeline commits, which is the file anything without cloud access reads.
+    """
+
+    def test_the_section_is_exported(self):
+        data = build_export(FakeReader(LIVE_SHAPED), _config())
+        assert "routes_by_index_month" in data
+
+    def test_grouped_by_index_month_not_scrape_date(self):
+        """Comparisons happen at the grain ONS file at, which is departure month."""
+        reader = FakeReader(LIVE_SHAPED)
+        build_export(reader, _config())
+        sql = [q for q in reader.queries if "index_month_departure" in q]
+        assert sql, "no query groups by index month"
+        assert "GROUP BY 1, 2, 3, 4, 5, 6" in sql[0]
+        assert "route" in sql[0]
+
+    def test_carries_the_spread_across_collection_days(self):
+        """ONS take one day; we take several. The span is index-day timing risk."""
+        reader = FakeReader(LIVE_SHAPED)
+        build_export(reader, _config())
+        sql = [q for q in reader.queries if "index_month_departure" in q][0]
+        assert "min_price_gbp" in sql and "max_price_gbp" in sql
+
+    def test_reads_the_view_so_superseded_runs_are_excluded(self):
+        reader = FakeReader(LIVE_SHAPED)
+        build_export(reader, _config())
+        sql = [q for q in reader.queries if "index_month_departure" in q][0]
+        assert "proj.ds.current_scrapes" in sql
+        assert "proj.ds.airfare_scrapes" not in sql
+
+
+class TestDepartureDateIsAGroupingKey:
+    """One index month can be priced on two departure dates. The export must say which.
+
+    `pull.choose_ordinal` targets 2nd-Tuesday departures early in the collection
+    window and 3rd-Tuesday departures late in it. On 2026-09-12 that moved every
+    3-month quote from 8 to 15 December -- a week nearer Christmas -- and the
+    long-haul cheapest fare stepped from about 600 to over 1,000 overnight.
+    `routes_by_index_month` reported MIN(departure_date), so it said 8 December
+    for all fifteen days, and `daily_by_series` carried no date at all. The step
+    was read as a market move for two months before the daily trace was split
+    by ordinal.
+    """
+
+    def _sql(self, fragment):
+        reader = FakeReader(LIVE_SHAPED)
+        build_export(reader, _config())
+        return [q for q in reader.queries if fragment in q][0]
+
+    def test_routes_split_on_the_departure_date_rather_than_hiding_it(self):
+        sql = self._sql("index_month_departure")
+        assert "MIN(departure_date)" not in sql
+        select = sql.split("FROM")[0]
+        assert "departure_date, index_day_ordinal" in select
+        assert "GROUP BY 1, 2, 3, 4, 5, 6" in sql
+
+    def test_routes_show_which_collection_days_fed_each_date(self):
+        sql = self._sql("index_month_departure")
+        assert "first_scrape_date" in sql and "last_scrape_date" in sql
+
+    def test_daily_series_carry_the_departure_date_they_priced(self):
+        sql = self._sql("sole_candidate")
+        select = sql.split("FROM")[0]
+        assert "departure_date, index_day_ordinal" in select
+        assert "GROUP BY 1, 2, 3, 4, 5" in sql
+
+    def test_the_shape_change_is_announced(self):
+        assert SCHEMA_VERSION >= 4
+
+
+class TestSelectionMarginIsExported:
+    """The column exists to make a fragile selection visible. It must leave BigQuery.
+
+    `selection_margin_minutes` is computed in selection.py, written by pull.py and
+    migrated in sql/007 -- and for a month neither the export nor the digest
+    selected it, so the diagnostic was collected on every row and read by nobody.
+    Exactly the shape of the digest-commit bug: correct data, never surfaced.
+    """
+
+    def test_latest_routes_selects_the_margin(self):
+        reader = FakeReader(LIVE_SHAPED)
+        build_export(reader, _config())
+        routes = [q for q in reader.queries if "WHERE scrape_date = (SELECT d FROM latest)" in q]
+        assert routes and "selection_margin_minutes" in routes[0]
+
+    def test_daily_series_carries_the_margin_and_the_sole_candidate_count(self):
+        """A NULL margin means no runner-up at all -- its own kind of fragile.
+
+        AVG skips NULLs, so without a separate count a series where most rows had
+        a single candidate would average the handful that did have one and read
+        as a confident wide margin.
+        """
+        reader = FakeReader(LIVE_SHAPED)
+        build_export(reader, _config())
+        daily = [q for q in reader.queries if "GROUP BY 1, 2, 3" in q]
+        assert daily
+        assert "selection_margin_minutes" in daily[0]
+        assert "sole_candidate" in daily[0]
 
 
 class TestRunExport:
@@ -201,7 +360,7 @@ class TestFailureShapeMatchesSuccessShape:
     def test_row_sections_are_lists_even_on_failure(self):
         data = build_export(FakeReader({"": RuntimeError("NotFound")}), _config())
         for name in ("published_series", "daily_by_series", "latest_routes",
-                     "reconstructions"):
+                     "routes_by_index_month", "reconstructions"):
             assert isinstance(data[name], list)
 
     def test_error_messages_are_single_line(self):

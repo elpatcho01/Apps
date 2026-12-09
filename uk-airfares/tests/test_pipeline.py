@@ -307,11 +307,14 @@ def _dry_config(**over):
 
 
 class TestRunPull:
+    # Counts are taken on 18 August, a week from August's index day, so no hedge
+    # departures are priced and every route-window is exactly one row. The hedge
+    # days are tested in test_collection.py.
     def test_row_count_matches_panel(self):
         writer = DryRunWriter()
         summary = run_pull(
             _dry_config(),
-            scrape_date=dt.date(2026, 8, 11),
+            scrape_date=dt.date(2026, 8, 18),
             writer=writer,
             provider=MockProvider(haul_of={r.code: r.haul for r in panel.PANEL}),
         )
@@ -326,7 +329,7 @@ class TestRunPull:
             fail_routes=frozenset({"LHR-JFK"}),
         )
         summary = run_pull(
-            _dry_config(), scrape_date=dt.date(2026, 8, 11), writer=writer,
+            _dry_config(), scrape_date=dt.date(2026, 8, 18), writer=writer,
             provider=provider, backoff=0.0,
         )
         # LHR-JFK is long-haul: 3 windows, so 3 error rows -- but still written.
@@ -344,7 +347,7 @@ class TestRunPull:
             fail_routes=frozenset({"LHR-EDI"}),
         )
         summary = run_pull(
-            _dry_config(), scrape_date=dt.date(2026, 8, 11), writer=writer,
+            _dry_config(), scrape_date=dt.date(2026, 8, 18), writer=writer,
             provider=provider, backoff=0.0,
         )
         assert summary["ok"] == 43
@@ -356,7 +359,7 @@ class TestRunPull:
             empty_routes=frozenset({"LGW-JER"}),
         )
         summary = run_pull(
-            _dry_config(), scrape_date=dt.date(2026, 8, 11), writer=writer,
+            _dry_config(), scrape_date=dt.date(2026, 8, 18), writer=writer,
             provider=provider, backoff=0.0,
         )
         assert summary["no_data"] == 1
