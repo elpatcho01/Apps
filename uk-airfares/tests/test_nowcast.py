@@ -258,8 +258,8 @@ class TestSignal:
         (cell,) = sig.cells
         assert cell.scraped_pct == pytest.approx(20.0)
         assert cell.surprise == pytest.approx(10.0)
-        assert sig.coverage == pytest.approx(0.337 * 0.710)
-        assert sig.air_surprise == pytest.approx(0.337 * 0.710 * 10.0)
+        assert sig.coverage == pytest.approx(n.SERIES_WEIGHT[("european", 1)])
+        assert sig.air_surprise == pytest.approx(n.SERIES_WEIGHT[("european", 1)] * 10.0)
 
     def test_january_is_never_scored_against_a_norm(self):
         """The sub-indices restart at 100 each January: no Dec->Jan step exists."""
@@ -276,6 +276,47 @@ class TestSignal:
         o = {(2026, 9): dt.date(2026, 9, 8)}
         assert n.scrape_signal(rows, _sub(10.0), 2026, 10, o).cells == ()
         assert n.scrape_signal(rows, _sub(10.0), 2026, 10).cells != ()
+
+
+#: ONS's published series weights for 2025 (ad hoc 2716, "Weights" sheet).
+ONS_2025 = {
+    ("domestic", 1): 0.027145131000960547,
+    ("european", 1): 0.20766870887412045,
+    ("european", 3): 0.20766870887412045,
+    ("long_haul", 1): 0.05575174512507985,
+    ("long_haul", 3): 0.2508828530628593,
+    ("long_haul", 6): 0.2508828530628593,
+}
+
+
+class TestSeriesWeights:
+    def test_one_weight_per_cell_summing_to_one(self):
+        assert set(n.SERIES_WEIGHT) == set(n.CELLS)
+        assert sum(n.SERIES_WEIGHT.values()) == pytest.approx(1.0)
+
+    def test_window_split_is_onses_stated_method(self):
+        """Short-haul 1m and 3m 50:50; long-haul 1m/3m/6m 10:45:45."""
+        w = n.SERIES_WEIGHT
+        assert w[("european", 1)] == pytest.approx(w[("european", 3)])
+        assert w[("long_haul", 3)] == pytest.approx(w[("long_haul", 6)])
+        assert w[("long_haul", 1)] / w[("long_haul", 3)] == pytest.approx(10 / 45)
+
+    def test_published_weights_follow_the_same_split(self):
+        """The split is ONS's in fact, not only in the method note."""
+        w = ONS_2025
+        assert w[("european", 1)] == w[("european", 3)]
+        assert w[("long_haul", 3)] == w[("long_haul", 6)]
+        assert w[("long_haul", 1)] / w[("long_haul", 3)] == pytest.approx(10 / 45)
+
+    def test_one_month_ratio_reproduced(self):
+        w = n.SERIES_WEIGHT
+        one = sum(w[(h, 1)] for h in n.ONE_MONTH_RATIO)
+        for h, r in n.ONE_MONTH_RATIO.items():
+            assert w[(h, 1)] / one == pytest.approx(r / sum(n.ONE_MONTH_RATIO.values()))
+
+    def test_close_to_the_published_2025_weights(self):
+        for cell, w in ONS_2025.items():
+            assert n.SERIES_WEIGHT[cell] == pytest.approx(w, abs=0.002)
 
 
 class TestReliability:

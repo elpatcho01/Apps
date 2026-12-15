@@ -105,17 +105,32 @@ CELLS: tuple[tuple[str, int], ...] = (
     ("domestic", 1), ("european", 1), ("long_haul", 1),
     ("european", 3), ("long_haul", 3), ("long_haul", 6),
 )
-#: Share of the CPI air fares basket by advance window. Unverified: from a
-#: regression on the published series, whose within-window split proved wrong.
-WINDOW_SHARE = {1: 0.337, 3: 0.449, 6: 0.215}
-#: Within-window shares. 1-month is recovered exactly from ONS's own
-#: reconstruction rows; ONS publish no 3-month split, so the 1-month
-#: European:long-haul ratio is assumed. 6-month is long-haul only.
-WITHIN_WINDOW = {
-    1: {"domestic": 0.098, "european": 0.710, "long_haul": 0.192},
-    3: {"european": 0.787, "long_haul": 0.213},
-    6: {"long_haul": 1.0},
+#: How ONS combine each haul's advance windows ("Special case aggregates in
+#: consumer prices", section 6): short-haul 1- and 3-month 50:50, long-haul
+#: 1/3/6-month 10:45:45. The six series weights ONS published for 2017-2025
+#: (ad hoc 2716, "Weights" sheet) follow this split exactly in every year.
+WINDOW_SPLIT: dict[str, dict[int, float]] = {
+    "domestic": {1: 1.0},
+    "european": {1: 0.5, 3: 0.5},
+    "long_haul": {1: 0.10, 3: 0.45, 6: 0.45},
 }
+#: 2026 weights of the three 1-month series, domestic:European:long-haul.
+#: Recovered from reconcile's weighted "all" rows, which use ONS's 2026
+#: vintage: 36 groups, largest residual 0.0001 index points.
+ONE_MONTH_RATIO = {"domestic": 0.0981, "european": 0.7102, "long_haul": 0.1916}
+
+
+def _series_weights() -> dict[tuple[str, int], float]:
+    raw = {(h, k): ONE_MONTH_RATIO[h] / split[1] * share
+           for h, split in WINDOW_SPLIT.items() for k, share in split.items()}
+    total = sum(raw.values())
+    return {cell: w / total for cell, w in raw.items()}
+
+
+#: Each series' share of CPI air fares, 2026. Domestic 0.029; European 0.207
+#: per window; long-haul 0.056 (1m) and 0.251 (3m, 6m). Within 0.002 of ONS's
+#: published 2025 weights.
+SERIES_WEIGHT = _series_weights()
 #: Long-haul uses the cheapest comparable fare: its rule-selected fare moves
 #: 10-28x more day to day than the price-blind cheapest (README, "the bank").
 MEASURE = {"long_haul": "mean_cheapest_gbp"}
@@ -470,7 +485,7 @@ def scrape_signal(daily: Sequence[Mapping[str, Any]],
         b = panel_level(daily, haul, k, d_cur)
         if a is None or b is None:
             continue
-        cells.append(CellStep(haul, k, WINDOW_SHARE[k] * WITHIN_WINDOW[k][haul],
+        cells.append(CellStep(haul, k, SERIES_WEIGHT[(haul, k)],
                               (b[0] / a[0] - 1) * 100, norm, (a[1], b[1])))
     return ScrapeSignal(year, month, tuple(cells))
 
