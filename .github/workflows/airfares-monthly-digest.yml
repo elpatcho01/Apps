@@ -107,7 +107,18 @@ jobs:
       # from. The data was in BigQuery the whole time; the lens over it had never
       # been created. Running the DDL here makes the workflow self-sufficient
       # instead of ordering-dependent.
+      #
+      # continue-on-error, for the same reason the header gives: nothing in this
+      # workflow may be allowed to skip the steps after it. On 2026-09-12 a
+      # migration tripped BigQuery's table metadata rate limit here, and because
+      # this step was fatal the digest, the export and all three measurements
+      # were skipped -- a whole run spent, nothing produced. The DDL is a
+      # convenience for a read-only workflow, not a precondition: the tables it
+      # would create already exist, and a query against a missing column becomes
+      # a note in the report rather than an exception.
       - name: Ensure BigQuery tables and views exist
+        id: ddl
+        continue-on-error: true
         env:
           GCP_PROJECT: ${{ secrets.GCP_PROJECT }}
           BQ_DATASET: ${{ vars.BQ_DATASET || secrets.BQ_DATASET }}
@@ -145,6 +156,141 @@ jobs:
           BQ_DATASET: ${{ vars.BQ_DATASET || secrets.BQ_DATASET }}
           PYTHONPATH: src
         run: python -m ukairfares.export
+
+      # The forecast, from code rather than from a conversation.
+      #
+      # RPI fares forecasts used to be worked out by hand in a chat, and they
+      # drifted: October 2026's moved four times in one day, each time on a new
+      # argument nobody had tested. nowcast.py fixes the method, backtests every
+      # part of it from 2010, and scores the scraping against each print. It
+      # reads only the export just written, so it needs no credential, and it
+      # writes under reports/ so the commit below records each month's forecast
+      # before its print arrives.
+      - name: Nowcast RPI fares
+        id: nowcast
+        continue-on-error: true
+        env:
+          PYTHONPATH: src
+        run: |
+          {
+            echo "### RPI fares nowcast"
+            echo ""
+            python -m ukairfares.nowcast \
+              --out-md reports/nowcast.md --out-json reports/data/nowcast.json --print \
+              || echo "nowcast failed; see the step log"
+          # tee, not >>: the run summary is a web page this conversation cannot
+          # read and GitHub does not expose over the API. The log carries the
+          # same text.
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Departure banks, measured rather than guessed.
+      #
+      # The ONS rule is only a rule if aircraft depart near the target time.
+      # LHR-CPT departs 18:25 and 22:30 against a 12:00 target, so "nearest" is
+      # decided by whichever of two evening flights is in the result set that
+      # day -- different aircraft, different fare buckets, on the priciest route
+      # in the panel. The fix is a per-route target, and the input is the real
+      # candidate distribution in raw_response, which only exists in BigQuery
+      # and therefore only here.
+      #
+      # Printed to the run summary rather than committed: a target time that
+      # moved on its own would reintroduce the drift a fixed target exists to
+      # prevent. Pasting it into TARGET_DEPARTURE_TIME_BY_ROUTE is a deliberate
+      # act. Running monthly is still worth it -- if an airline retimes a
+      # sector, the bank moves and this is where that becomes visible.
+      - name: Measure departure banks
+        id: banks
+        continue-on-error: true
+        env:
+          GCP_PROJECT: ${{ secrets.GCP_PROJECT }}
+          BQ_DATASET: ${{ vars.BQ_DATASET || secrets.BQ_DATASET }}
+          PYTHONPATH: src
+        run: |
+          {
+            echo "### Departure banks (paste into TARGET_DEPARTURE_TIME_BY_ROUTE)"
+            echo ""
+            echo '```python'
+            python -m ukairfares.banks || echo "bank measurement failed; see the step log"
+            echo '```'
+          # tee, not >>: the run summary is a web page this conversation cannot
+          # read and GitHub does not expose over the API, so a measurement that
+          # went only there could not be acted on without a human relaying it.
+          # The log carries the same text.
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Matched-model, measured rather than adopted.
+      #
+      # CPI prices the same item month to month; our rule re-picks the
+      # nearest-to-target flight every month, so the choice can migrate between
+      # aircraft because the provider's result set changed rather than because
+      # fares did. Tracking a flight would remove that by construction -- but it
+      # is a bet on how ONS operate, which they have not published.
+      #
+      # So it is replayed over raw_response and reported, not switched on. It
+      # will say "not enough history" until roughly February 2027, which is the
+      # correct answer until then and the point of running it monthly: the month
+      # it stops saying that is the month the decision becomes possible.
+      - name: Measure matched-model against re-picking
+        id: matched
+        continue-on-error: true
+        env:
+          GCP_PROJECT: ${{ secrets.GCP_PROJECT }}
+          BQ_DATASET: ${{ vars.BQ_DATASET || secrets.BQ_DATASET }}
+          PYTHONPATH: src
+        run: |
+          {
+            echo "### Matched-model vs re-picking"
+            echo ""
+            echo '```'
+            python -m ukairfares.matched || echo "replay failed; see the step log"
+            echo '```'
+          # tee, not >>: the run summary is a web page this conversation cannot
+          # read and GitHub does not expose over the API, so a measurement that
+          # went only there could not be acted on without a human relaying it.
+          # The log carries the same text.
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The return leg: uncontrolled, unrecorded, and unmeasured until now.
+      #
+      # The target-time rule picks the outbound. The return is whatever the
+      # provider bundled -- a cheapest-of-day choice, which is exactly the rule
+      # the README argues against for the outbound -- and `return_at` is a
+      # placeholder, midnight of the date requested, so nothing about the real
+      # return was ever stored.
+      #
+      # Before buying control (a second departure_token call per query, +719
+      # searches/month, a doubling), this asks the free question: does the
+      # payload already in BigQuery carry return detail at all? It is a census
+      # over every key path rather than a parser for a shape nobody has
+      # confirmed, so "there is nothing there" is a finding it can report rather
+      # than a silence it produces. It also counts departure_token, because a
+      # token that is not retained makes the fix cost two searches, not one.
+      - name: Measure the return leg
+        id: returnleg
+        continue-on-error: true
+        env:
+          GCP_PROJECT: ${{ secrets.GCP_PROJECT }}
+          BQ_DATASET: ${{ vars.BQ_DATASET || secrets.BQ_DATASET }}
+          PYTHONPATH: src
+        run: |
+          {
+            echo "### Return leg: is it in the payload we already store?"
+            echo ""
+            echo '```'
+            python -m ukairfares.returnleg || echo "return-leg census failed; see the step log"
+            echo '```'
+          # tee, not >>: the run summary is a web page this conversation cannot
+          # read and GitHub does not expose over the API, so a measurement that
+          # went only there could not be acted on without a human relaying it.
+          # The log carries the same text.
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Warn if the DDL failed
+        if: steps.ddl.outcome == 'failure'
+        run: |
+          echo "::warning::Schema preparation failed; the digest ran anyway against \
+          the schema already in BigQuery. Sections that need a new column will say \
+          so. See the DDL step's log."
 
       - name: Warn if the export failed
         if: steps.export.outcome == 'failure'

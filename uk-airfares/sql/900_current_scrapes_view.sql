@@ -59,4 +59,8 @@ WITH latest_run AS (
 SELECT s.*
 FROM `${PROJECT}.${DATASET}.airfare_scrapes` AS s
 JOIN latest_run AS l
-  ON s.scrape_date = l.scrape_date AND s.run_id = l.run_id;
+  ON s.scrape_date = l.scrape_date AND s.run_id = l.run_id
+-- One departure per route and window: hedge rows (sql/011) are excluded here so
+-- that nothing built on this view averages two different trips together.
+-- `current_scrapes_all` keeps them.
+WHERE COALESCE(s.departure_basis, 'expected') = 'expected';
