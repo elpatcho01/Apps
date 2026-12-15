@@ -656,7 +656,7 @@ exchanging a token for your credentials — do not omit it.
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest                                    # 580 tests, no network
+python -m pytest                                    # 585 tests, no network
 DRY_RUN=1 FARE_PROVIDER=mock PYTHONPATH=src \
   python -m ukairfares.pull --scrape-date 2026-08-11 --dry-run-out /tmp/dry.ndjson
 ```
@@ -1385,7 +1385,9 @@ python -m ukairfares.nowcast --mm23 rows.json           # mm23 rows when the exp
    the panel priced on *both* index days of a step, at the exact ONS departure
    dates (see [the 12 September date switch](#group-by-departure-date-too-the-12-september-step-was-a-date-switch)).
    The scraped move is compared with that cell's seasonal norm from ONS's
-   sub-indices, weighted by basket share, translated at this year's
+   sub-indices, weighted by ONS's own series weights (`SERIES_WEIGHT`: domestic
+   0.029; European 0.207 for each of 1m and 3m; long-haul 0.056 1m, 0.251 each
+   for 3m and 6m), translated at this year's
    sensitivity, and added at a reliability of **0.5**. That is a stated prior,
    used until six months are scored; after that the record sets it. Long-haul
    uses the price-blind cheapest fare, because its rule-selected fare is
@@ -1456,9 +1458,18 @@ until there are six. November is scored on 16 December.
   36 days, imply 3rd-Tuesday index days (16–17th) that the fallback would not
   pick. They are unconfirmed, but they leave March 2027 open: 9 or 16 March,
   either side of a 28 March Easter.
-- **The 3-month window's European/long-haul split is assumed.** It uses the
-  1-month ratio, because ONS publish no 3-month split. The window totals
-  (1m 0.337, 3m 0.449, 6m 0.215) come from a regression and are unverified.
+- **The scraping weights are ONS's 2026 weights, in part derived.** ONS combine
+  short-haul 1m and 3m 50:50 and long-haul 1m/3m/6m 10:45:45 ("Special case
+  aggregates in consumer prices", section 6), and the series weights they
+  published for 2017–2025 (ad hoc 2716) follow that split exactly every year.
+  The 2026 1-month ratio is recovered from reconcile's weighted "all" rows; the
+  3- and 6-month weights follow from the split. Until 15 December 2026 the
+  module used a regression's window totals and assumed the 3-month window was
+  79% European; it is 45%. Rescoring October 2026 with the corrected weights
+  moves it from +1.28% to +1.23% (actual +1.6%).
+- **Our routes are not ONS's.** ONS sample routes at random, weighted by
+  traffic. The panel is 23 fixed routes with no Canaries or ski routes, so
+  European scraping is weakest from December to February.
 - **The September→October reversion is not in the module.** On the copy route
   it cut October's backtest error from 1.80 to 1.36pp. In its first live use,
   October 2026, it missed by 3.5pp. Re-test it on the air route before October
@@ -1549,7 +1560,7 @@ uk-airfares/
 │   ├── export.py       Analytics JSON — how data leaves BigQuery
 │   ├── nowcast.py      RPI fares forecast: backtested, policy-adjusted, scraping-scored
 │   └── providers/      base.py · serpapi.py · travelpayouts.py · mock.py
-└── tests/              580 tests, no network required
+└── tests/              585 tests, no network required
 ```
 
 ## Non-goals
