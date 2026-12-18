@@ -1,18 +1,386 @@
 {
   "inputs": {
-    "export generated": "2026-11-02T16:46:36.289998+00:00",
-    "hand-supplied": "CZFN:2026-10=1.6",
+    "export generated": "2026-12-18T11:22:33.965851+00:00",
+    "hand-supplied": "none",
     "index-day overrides": "none",
-    "mm23 from": "mm23_from_ons_upload_2026-10-21.json (--mm23)",
-    "mm23 to": "2026-09",
-    "panel to": "2026-10-26"
+    "mm23 from": "the export",
+    "mm23 to": "2026-08",
+    "panel to": "2026-12-17"
   },
-  "last_level": 624.6368,
+  "last_level": 690.8,
   "last_published": [
     2026,
-    10
+    8
   ],
   "months": [
+    {
+      "backtest": {
+        "air_errors": [
+          [
+            2010,
+            0.3594
+          ],
+          [
+            2011,
+            2.0137
+          ],
+          [
+            2012,
+            -2.006
+          ],
+          [
+            2013,
+            2.3032
+          ],
+          [
+            2014,
+            -1.0613
+          ],
+          [
+            2015,
+            -1.3054
+          ],
+          [
+            2016,
+            -3.4931
+          ],
+          [
+            2017,
+            -3.7395
+          ],
+          [
+            2018,
+            -1.0442
+          ],
+          [
+            2019,
+            -2.6461
+          ],
+          [
+            2022,
+            1.4175
+          ],
+          [
+            2023,
+            4.4313
+          ],
+          [
+            2024,
+            -6.5294
+          ],
+          [
+            2025,
+            -2.6898
+          ]
+        ],
+        "copy_errors": [
+          [
+            2010,
+            0.0
+          ],
+          [
+            2011,
+            2.2
+          ],
+          [
+            2012,
+            -0.5
+          ],
+          [
+            2013,
+            2.6
+          ],
+          [
+            2014,
+            -1.3
+          ],
+          [
+            2015,
+            -1.8
+          ],
+          [
+            2016,
+            -4.8
+          ],
+          [
+            2017,
+            -5.8
+          ],
+          [
+            2018,
+            -3.0
+          ],
+          [
+            2019,
+            -4.1
+          ],
+          [
+            2022,
+            1.2
+          ],
+          [
+            2023,
+            3.3
+          ],
+          [
+            2024,
+            -7.7
+          ],
+          [
+            2025,
+            -4.6
+          ]
+        ],
+        "month": 9
+      },
+      "backtest_summary": {
+        "air_rmse": 2.9536,
+        "bias": -0.9993,
+        "copy_rpi_rmse": 3.7038,
+        "n": 14,
+        "rmse": 2.9536,
+        "route": "air",
+        "within_2pp": 5,
+        "within_5pp": 13
+      },
+      "baseline": {
+        "air": -28.8,
+        "analogues": [
+          2025,
+          2024,
+          2023
+        ],
+        "beta": 0.5621,
+        "copy_rpi": -17.9,
+        "month": 9,
+        "nonair": -2.1436,
+        "nonair_years": [
+          2025,
+          2024,
+          2023
+        ],
+        "rpi": -18.3314,
+        "year": 2026
+      },
+      "high": -14.5461,
+      "index_day": "2026-09-15",
+      "level": 564.1666,
+      "low": -22.1168,
+      "mom": -18.3314,
+      "month": 9,
+      "policy": [],
+      "route": "air",
+      "scrape": {
+        "cells": [],
+        "month": 9,
+        "year": 2026
+      },
+      "scrape_pp": 0.0,
+      "statistical": -18.3314,
+      "year": 2026,
+      "yoy": -6.4556
+    },
+    {
+      "backtest": {
+        "air_errors": [
+          [
+            2010,
+            -0.2018
+          ],
+          [
+            2011,
+            -1.9326
+          ],
+          [
+            2012,
+            -0.975
+          ],
+          [
+            2013,
+            -1.7214
+          ],
+          [
+            2014,
+            0.3277
+          ],
+          [
+            2015,
+            -2.5412
+          ],
+          [
+            2016,
+            1.7701
+          ],
+          [
+            2017,
+            1.698
+          ],
+          [
+            2018,
+            1.213
+          ],
+          [
+            2019,
+            2.127
+          ],
+          [
+            2022,
+            2.8096
+          ],
+          [
+            2023,
+            -1.3889
+          ],
+          [
+            2024,
+            3.9353
+          ],
+          [
+            2025,
+            0.6377
+          ]
+        ],
+        "copy_errors": [
+          [
+            2010,
+            -0.2
+          ],
+          [
+            2011,
+            -1.8
+          ],
+          [
+            2012,
+            -1.1
+          ],
+          [
+            2013,
+            -1.9
+          ],
+          [
+            2014,
+            -0.1
+          ],
+          [
+            2015,
+            -3.0
+          ],
+          [
+            2016,
+            -0.3
+          ],
+          [
+            2017,
+            1.1
+          ],
+          [
+            2018,
+            0.3
+          ],
+          [
+            2019,
+            2.1
+          ],
+          [
+            2022,
+            2.2
+          ],
+          [
+            2023,
+            -1.4
+          ],
+          [
+            2024,
+            3.9
+          ],
+          [
+            2025,
+            0.7
+          ]
+        ],
+        "month": 10
+      },
+      "backtest_summary": {
+        "air_rmse": 1.9269,
+        "bias": 0.0357,
+        "copy_rpi_rmse": 1.801,
+        "n": 14,
+        "rmse": 1.801,
+        "route": "copy",
+        "within_2pp": 10,
+        "within_5pp": 14
+      },
+      "baseline": {
+        "air": 1.7,
+        "analogues": [
+          2025,
+          2024,
+          2023
+        ],
+        "beta": 0.5367,
+        "copy_rpi": 0.9,
+        "month": 10,
+        "nonair": -0.024,
+        "nonair_years": [
+          2025,
+          2024,
+          2023
+        ],
+        "rpi": 0.8883,
+        "year": 2026
+      },
+      "high": 3.5363,
+      "index_day": "2026-10-13",
+      "level": 571.0953,
+      "low": -1.08,
+      "mom": 1.2281,
+      "month": 10,
+      "policy": [],
+      "route": "copy",
+      "scrape": {
+        "cells": [
+          {
+            "days": [
+              5,
+              4
+            ],
+            "haul": "domestic",
+            "months_ahead": 1,
+            "norm_pct": -15.7991,
+            "scraped_pct": -22.9935,
+            "weight": 0.0286
+          },
+          {
+            "days": [
+              5,
+              4
+            ],
+            "haul": "european",
+            "months_ahead": 1,
+            "norm_pct": -2.4003,
+            "scraped_pct": 3.7863,
+            "weight": 0.2068
+          },
+          {
+            "days": [
+              5,
+              4
+            ],
+            "haul": "long_haul",
+            "months_ahead": 1,
+            "norm_pct": 7.2044,
+            "scraped_pct": 9.8771,
+            "weight": 0.0558
+          }
+        ],
+        "month": 10,
+        "year": 2026
+      },
+      "scrape_pp": 0.3281,
+      "statistical": 0.9,
+      "year": 2026,
+      "yoy": -6.1625
+    },
     {
       "backtest": {
         "air_errors": [
@@ -150,7 +518,7 @@
           2024,
           2023
         ],
-        "beta": 0.5406,
+        "beta": 0.5367,
         "copy_rpi": -10.2,
         "month": 11,
         "nonair": 0.0621,
@@ -159,14 +527,14 @@
           2024,
           2023
         ],
-        "rpi": -10.3715,
+        "rpi": -10.2953,
         "year": 2026
       },
-      "high": -7.1798,
+      "high": -7.2363,
       "index_day": "2026-11-10",
-      "level": 565.7115,
-      "low": -11.6872,
-      "mom": -9.4335,
+      "level": 516.8981,
+      "low": -11.7437,
+      "mom": -9.49,
       "month": 11,
       "policy": [],
       "route": "air",
@@ -181,7 +549,7 @@
             "months_ahead": 1,
             "norm_pct": -12.5429,
             "scraped_pct": -0.7257,
-            "weight": 0.033
+            "weight": 0.0286
           },
           {
             "days": [
@@ -192,7 +560,7 @@
             "months_ahead": 1,
             "norm_pct": -25.2234,
             "scraped_pct": -9.071,
-            "weight": 0.2393
+            "weight": 0.2068
           },
           {
             "days": [
@@ -203,16 +571,16 @@
             "months_ahead": 1,
             "norm_pct": -4.3305,
             "scraped_pct": -16.4599,
-            "weight": 0.0647
+            "weight": 0.0558
           }
         ],
         "month": 11,
         "year": 2026
       },
-      "scrape_pp": 0.938,
-      "statistical": -10.3715,
+      "scrape_pp": 0.8052,
+      "statistical": -10.2953,
       "year": 2026,
-      "yoy": 4.0485
+      "yoy": -4.9295
     },
     {
       "backtest": {
@@ -351,7 +719,7 @@
           2022,
           2017
         ],
-        "beta": 0.5406,
+        "beta": 0.5367,
         "copy_rpi": 22.0,
         "month": 12,
         "nonair": -2.0453,
@@ -360,26 +728,60 @@
           2024,
           2023
         ],
-        "rpi": 28.8232,
+        "rpi": 28.5976,
         "year": 2026
       },
-      "high": 33.0811,
+      "high": 29.4118,
       "index_day": "2026-12-15",
-      "level": 728.7677,
-      "low": 24.5653,
-      "mom": 28.8232,
+      "level": 646.9182,
+      "low": 20.896,
+      "mom": 25.1539,
       "month": 12,
       "policy": [],
       "route": "air",
       "scrape": {
-        "cells": [],
+        "cells": [
+          {
+            "days": [
+              9,
+              8
+            ],
+            "haul": "domestic",
+            "months_ahead": 1,
+            "norm_pct": -0.7943,
+            "scraped_pct": 13.3275,
+            "weight": 0.0286
+          },
+          {
+            "days": [
+              9,
+              8
+            ],
+            "haul": "european",
+            "months_ahead": 1,
+            "norm_pct": 92.0455,
+            "scraped_pct": 19.6834,
+            "weight": 0.2068
+          },
+          {
+            "days": [
+              9,
+              8
+            ],
+            "haul": "long_haul",
+            "months_ahead": 1,
+            "norm_pct": 59.3049,
+            "scraped_pct": 90.2467,
+            "weight": 0.0558
+          }
+        ],
         "month": 12,
         "year": 2026
       },
-      "scrape_pp": 0.0,
-      "statistical": 28.8232,
+      "scrape_pp": -3.4436,
+      "statistical": 28.5976,
       "year": 2026,
-      "yoy": 18.0956
+      "yoy": 4.832
     },
     {
       "backtest": {
@@ -526,7 +928,7 @@
           2023,
           2018
         ],
-        "beta": 0.5406,
+        "beta": 0.5367,
         "copy_rpi": -19.8,
         "month": 1,
         "nonair": 0.7273,
@@ -535,14 +937,14 @@
           2025,
           2024
         ],
-        "rpi": -20.3022,
+        "rpi": -20.1485,
         "year": 2027
       },
-      "high": -17.8273,
+      "high": -17.6736,
       "index_day": "2027-01-12",
-      "level": 571.3378,
-      "low": -25.3771,
-      "mom": -21.6022,
+      "level": 508.164,
+      "low": -25.2234,
+      "mom": -21.4485,
       "month": 1,
       "policy": [
         {
@@ -561,9 +963,9 @@
         "year": 2027
       },
       "scrape_pp": 0.0,
-      "statistical": -20.3022,
+      "statistical": -20.1485,
       "year": 2027,
-      "yoy": 8.7641
+      "yoy": -3.2621
     },
     {
       "backtest": {
@@ -710,7 +1112,7 @@
           2025,
           2024
         ],
-        "beta": 0.5406,
+        "beta": 0.5367,
         "copy_rpi": 3.6,
         "month": 2,
         "nonair": 0.078,
@@ -719,413 +1121,52 @@
           2025,
           2024
         ],
-        "rpi": 3.5919,
+        "rpi": 3.5662,
         "year": 2027
       },
-      "high": 4.4395,
+      "high": 2.5084,
       "index_day": "2027-02-09",
-      "level": 591.8596,
-      "low": 2.7442,
-      "mom": 3.5919,
+      "level": 516.6032,
+      "low": 0.8131,
+      "mom": 1.6607,
       "month": 2,
-      "policy": [],
-      "route": "air",
-      "scrape": {
-        "cells": [],
-        "month": 2,
-        "year": 2027
-      },
-      "scrape_pp": 0.0,
-      "statistical": 3.5919,
-      "year": 2027,
-      "yoy": 7.474
-    },
-    {
-      "backtest": {
-        "air_errors": [
-          [
-            2010,
-            2.66
-          ],
-          [
-            2011,
-            1.0448
-          ],
-          [
-            2012,
-            1.2255
-          ],
-          [
-            2013,
-            -0.4568
-          ],
-          [
-            2014,
-            0.1815
-          ],
-          [
-            2015,
-            1.1048
-          ],
-          [
-            2016,
-            6.5393
-          ],
-          [
-            2017,
-            -2.0885
-          ],
-          [
-            2018,
-            -2.3824
-          ],
-          [
-            2019,
-            -3.0221
-          ],
-          [
-            2022,
-            1.8399
-          ],
-          [
-            2023,
-            1.7055
-          ],
-          [
-            2024,
-            -3.6992
-          ],
-          [
-            2025,
-            -0.7598
-          ],
-          [
-            2026,
-            1.581
-          ]
-        ],
-        "copy_errors": [
-          [
-            2010,
-            1.9
-          ],
-          [
-            2011,
-            0.25
-          ],
-          [
-            2012,
-            1.0
-          ],
-          [
-            2013,
-            0.0
-          ],
-          [
-            2014,
-            -0.6
-          ],
-          [
-            2015,
-            0.9
-          ],
-          [
-            2016,
-            7.6
-          ],
-          [
-            2017,
-            -2.2
-          ],
-          [
-            2018,
-            -1.9
-          ],
-          [
-            2019,
-            -2.8
-          ],
-          [
-            2022,
-            1.0
-          ],
-          [
-            2023,
-            2.9
-          ],
-          [
-            2024,
-            -0.4
-          ],
-          [
-            2025,
-            0.1
-          ],
-          [
-            2026,
-            3.8
-          ]
-        ],
-        "month": 3
-      },
-      "backtest_summary": {
-        "air_rmse": 2.5314,
-        "bias": 0.3649,
-        "copy_rpi_rmse": 2.632,
-        "n": 15,
-        "rmse": 2.5314,
-        "route": "air",
-        "within_2pp": 9,
-        "within_5pp": 14
-      },
-      "baseline": {
-        "air": 5.3,
-        "analogues": [
-          2024,
-          2016,
-          2013,
-          2008,
-          2005
-        ],
-        "beta": 0.5406,
-        "copy_rpi": 0.8,
-        "month": 3,
-        "nonair": 0.3458,
-        "nonair_years": [
-          2026,
-          2025,
-          2024
-        ],
-        "rpi": 3.211,
-        "year": 2027
-      },
-      "high": 6.2654,
-      "index_day": "2027-03-09",
-      "level": 609.6806,
-      "low": -0.2433,
-      "mom": 3.011,
-      "month": 3,
-      "policy": [
-        {
-          "month": 3,
-          "reason": "Regulated rail fares frozen until March 2027 with nothing decided after it (as of October 2026). The non-air March baseline carries rises of ~0.3-0.5pp from 2024-25; this is the midpoint of a freeze (-0.4) and an RPI-linked rise (0).",
-          "rpi_pp": -0.2,
-          "sd_pp": 0.2,
-          "source": "National Rail fares freeze page; DfT",
-          "year": 2027
-        }
-      ],
-      "route": "air",
-      "scrape": {
-        "cells": [],
-        "month": 3,
-        "year": 2027
-      },
-      "scrape_pp": 0.0,
-      "statistical": 3.211,
-      "year": 2027,
-      "yoy": 6.0498
-    },
-    {
-      "backtest": {
-        "air_errors": [
-          [
-            2010,
-            -1.4711
-          ],
-          [
-            2011,
-            0.2048
-          ],
-          [
-            2012,
-            1.6916
-          ],
-          [
-            2013,
-            0.0617
-          ],
-          [
-            2014,
-            -0.0511
-          ],
-          [
-            2015,
-            0.2583
-          ],
-          [
-            2016,
-            -4.2567
-          ],
-          [
-            2017,
-            -0.4368
-          ],
-          [
-            2018,
-            -1.3544
-          ],
-          [
-            2019,
-            3.1914
-          ],
-          [
-            2022,
-            -2.4083
-          ],
-          [
-            2023,
-            1.89
-          ],
-          [
-            2024,
-            6.8136
-          ],
-          [
-            2025,
-            4.0715
-          ],
-          [
-            2026,
-            -2.7642
-          ]
-        ],
-        "copy_errors": [
-          [
-            2010,
-            -1.3
-          ],
-          [
-            2011,
-            2.8
-          ],
-          [
-            2012,
-            1.5
-          ],
-          [
-            2013,
-            -0.2
-          ],
-          [
-            2014,
-            1.0
-          ],
-          [
-            2015,
-            0.4
-          ],
-          [
-            2016,
-            -4.9
-          ],
-          [
-            2017,
-            3.1
-          ],
-          [
-            2018,
-            -1.0
-          ],
-          [
-            2019,
-            7.0
-          ],
-          [
-            2022,
-            0.4
-          ],
-          [
-            2023,
-            1.7
-          ],
-          [
-            2024,
-            4.6
-          ],
-          [
-            2025,
-            7.9
-          ],
-          [
-            2026,
-            -2.6
-          ]
-        ],
-        "month": 4
-      },
-      "backtest_summary": {
-        "air_rmse": 2.7747,
-        "bias": 0.3627,
-        "copy_rpi_rmse": 3.5588,
-        "n": 15,
-        "rmse": 2.7747,
-        "route": "air",
-        "within_2pp": 9,
-        "within_5pp": 14
-      },
-      "baseline": {
-        "air": -6.4,
-        "analogues": [
-          2024,
-          2016,
-          2013,
-          2008,
-          2005
-        ],
-        "beta": 0.5406,
-        "copy_rpi": -0.8,
-        "month": 4,
-        "nonair": 0.278,
-        "nonair_years": [
-          2026,
-          2025,
-          2024
-        ],
-        "rpi": -3.1819,
-        "year": 2027
-      },
-      "high": 0.9812,
-      "index_day": "2027-04-13",
-      "level": 593.982,
-      "low": -6.131,
-      "mom": -2.5749,
-      "month": 4,
       "policy": [],
       "route": "air",
       "scrape": {
         "cells": [
           {
             "days": [
-              4,
-              9
+              9,
+              6
+            ],
+            "haul": "european",
+            "months_ahead": 3,
+            "norm_pct": 13.8312,
+            "scraped_pct": -21.5529,
+            "weight": 0.2068
+          },
+          {
+            "days": [
+              9,
+              6
             ],
             "haul": "long_haul",
-            "months_ahead": 6,
-            "norm_pct": 0.0948,
-            "scraped_pct": 10.54,
-            "weight": 0.215
+            "months_ahead": 3,
+            "norm_pct": -0.3525,
+            "scraped_pct": 0.5057,
+            "weight": 0.251
           }
         ],
-        "month": 4,
+        "month": 2,
         "year": 2027
       },
-      "scrape_pp": 0.607,
-      "statistical": -3.1819,
+      "scrape_pp": -1.9055,
+      "statistical": 3.5662,
       "year": 2027,
-      "yoy": 4.1891
+      "yoy": -6.1915
     }
   ],
   "reliability": 0.5,
-  "reliability_basis": "prior (1 of 6 months scored)",
-  "scores": [
-    {
-      "actual": 1.6,
-      "baseline": 0.9,
-      "coverage": 0.337,
-      "month": 10,
-      "scrape_rpi_pp": 0.7653,
-      "year": 2026
-    }
-  ]
+  "reliability_basis": "prior (0 of 6 months scored)",
+  "scores": []
 }
