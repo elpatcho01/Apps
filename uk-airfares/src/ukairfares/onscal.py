@@ -304,6 +304,9 @@ CONFIRMED_INDEX_DAYS: dict[tuple[int, int], dt.date] = {
     (2026, 9): dt.date(2026, 9, 15),
     # October 2026 bulletin (reconcile run of 18 November 2026): "13 October 2026".
     (2026, 10): dt.date(2026, 10, 13),
+    # November 2026 bulletin (16 December 2026): "The traditionally sourced data
+    # used in this release were collected on or around 10 November 2026."
+    (2026, 11): dt.date(2026, 11, 10),
 }
 
 #: CPI release dates by data month. Future entries are ONS's announced, confirmed
@@ -319,6 +322,13 @@ RELEASE_DATES: dict[tuple[int, int], dt.date] = {
     (2026, 10): dt.date(2026, 11, 18),
     (2026, 11): dt.date(2026, 12, 16),  # ONS release calendar, confirmed
     (2026, 12): dt.date(2027, 1, 20),   # ONS release calendar, confirmed
+    # GOV.UK statistics announcements, all "(confirmed)", last updated 20
+    # November 2026. February and March imply 3rd Tuesdays (16th) that the
+    # fallback rule would not pick, as in February and March 2026.
+    (2027, 1): dt.date(2027, 2, 17),
+    (2027, 2): dt.date(2027, 3, 24),
+    (2027, 3): dt.date(2027, 4, 21),
+    (2027, 4): dt.date(2027, 5, 19),
 }
 
 #: Release day minus index day: a Wednesday five weeks after a Tuesday.
