@@ -43,6 +43,34 @@ class TestCalendar:
         assert release_index_day(2026, 12) == dt.date(2026, 12, 15)
         assert expected_index_day(2026, 12) == dt.date(2026, 12, 15)
 
+    def test_announced_releases_fix_january_to_april_2027(self):
+        """GOV.UK announcements: 17 Feb, 24 Mar, 21 Apr and 19 May 2027."""
+        assert [expected_index_day(2027, m) for m in (1, 2, 3, 4)] == [
+            dt.date(2027, 1, 12), dt.date(2027, 2, 16),
+            dt.date(2027, 3, 16), dt.date(2027, 4, 13)]
+
+    def test_february_and_march_2027_are_3rd_tuesdays_the_rule_would_miss(self):
+        assert rule_index_day(2027, 2) == dt.date(2027, 2, 9)
+        assert rule_index_day(2027, 3) == dt.date(2027, 3, 9)
+        # Still hedged: a 43-day gap, as in December 2025, would mean the 9th.
+        assert alternative_index_day(2027, 2) == dt.date(2027, 2, 9)
+        assert alternative_index_day(2027, 3) == dt.date(2027, 3, 9)
+
+    def test_march_2027_returns_land_in_the_easter_holidays(self):
+        """Easter Sunday is 28 March 2027; English schools break up on the 26th."""
+        legs = {leg.haul: leg for leg, b in
+                (x for h in ("european", "long_haul") for x in ons_legs(dt.date(2027, 2, 16), h))
+                if b == "expected" and leg.months_ahead == 1}
+        assert legs["european"].return_date == dt.date(2027, 3, 30)
+        assert legs["long_haul"].return_date == dt.date(2027, 4, 6)
+
+    def test_ons_february_collection_day_prices_16_march(self):
+        """16 Feb 2027 is when ONS price March's 1-month fares."""
+        got = {(k, d) for k, d, b in _legs(dt.date(2027, 2, 16), "domestic") if b == "expected"}
+        assert got == {(1, dt.date(2027, 3, 16))}
+        got = {(k, d) for k, d, b in _legs(dt.date(2027, 1, 12), "european") if b == "expected"}
+        assert (1, dt.date(2027, 2, 16)) in got
+
     def test_a_stated_day_is_settled(self):
         assert alternative_index_day(2026, 9) is None
         assert alternative_index_day(2027, 1) == dt.date(2027, 1, 19)
@@ -51,29 +79,33 @@ class TestCalendar:
 
 class TestWhatACollectionDayPrices:
     def test_ons_collection_day_prices_ons_departures(self):
-        """15 Dec 2026: ONS price 12 Jan, 9 Mar and 15 Jun. So must we."""
+        """15 Dec 2026: ONS price 12 Jan, 16 Mar and 15 Jun. So must we.
+
+        March is the 16th because its release is 21 April 2027 (36 days on).
+        """
         expected = {(k, d) for k, d, b in _legs(dt.date(2026, 12, 15), "long_haul")
                     if b == "expected"}
-        assert expected == {(1, dt.date(2027, 1, 12)), (3, dt.date(2027, 3, 9)),
+        assert expected == {(1, dt.date(2027, 1, 12)), (3, dt.date(2027, 3, 16)),
                             (6, dt.date(2027, 6, 15))}
 
-    def test_the_old_ordinal_copy_would_have_missed_two_of_three(self):
+    def test_the_old_ordinal_copy_would_have_missed_january(self):
         old = {leg.departure_date for leg in onscal.legs_for(dt.date(2026, 12, 15), "long_haul", 3)}
         assert old == {dt.date(2027, 1, 19), dt.date(2027, 3, 16), dt.date(2027, 6, 15)}
+        assert dt.date(2027, 1, 12) not in old
 
     @pytest.mark.parametrize("day", range(8, 22))
     def test_every_window_day_prices_the_same_expected_departure(self, day):
         """The whole window now backs ONS's date, not four days of it."""
         got = {(k, d) for k, d, b in _legs(dt.date(2026, 12, day), "european")
                if b == "expected"}
-        assert got == {(1, dt.date(2027, 1, 12)), (3, dt.date(2027, 3, 9))}
+        assert got == {(1, dt.date(2027, 1, 12)), (3, dt.date(2027, 3, 16))}
 
     def test_the_hedge_is_priced_only_around_the_index_day(self):
         for day, hedged in ((13, False), (14, True), (15, True), (16, True), (17, False)):
             alts = [x for x in _legs(dt.date(2026, 12, day), "european") if x[2] == "alternative"]
             assert bool(alts) == hedged, day
         alts = {(k, d) for k, d, b in _legs(dt.date(2026, 12, 15), "european") if b == "alternative"}
-        assert alts == {(1, dt.date(2027, 1, 19)), (3, dt.date(2027, 3, 16))}
+        assert alts == {(1, dt.date(2027, 1, 19)), (3, dt.date(2027, 3, 9))}
 
     def test_no_hedge_against_a_settled_month(self):
         """11 Aug 2026 collection: September's index day is stated, so 1m is not hedged."""

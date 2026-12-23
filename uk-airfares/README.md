@@ -656,7 +656,7 @@ exchanging a token for your credentials — do not omit it.
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest                                    # 585 tests, no network
+python -m pytest                                    # 589 tests, no network
 DRY_RUN=1 FARE_PROVIDER=mock PYTHONPATH=src \
   python -m ukairfares.pull --scrape-date 2026-08-11 --dry-run-out /tmp/dry.ndjson
 ```
@@ -1453,11 +1453,15 @@ until there are six. November is scored on 16 December.
   would put November on the 3rd (a 1st Tuesday, which ONS never use) and
   December on the 8th. If December were the 8th, December would be about +6.7%,
   not +28.8%.
-- **January–April 2027 use the fallback rule until ONS schedule those
-  releases.** The 2026 release dates for February, March and June, taken at
-  36 days, imply 3rd-Tuesday index days (16–17th) that the fallback would not
-  pick. They are unconfirmed, but they leave March 2027 open: 9 or 16 March,
-  either side of a 28 March Easter.
+- **January–April 2027 come from announced releases, not statements.** ONS
+  confirmed releases on 17 February, 24 March, 21 April and 19 May 2027, so the
+  index days are 12 January, **16 February**, **16 March** and 13 April. The
+  February and March days are 3rd Tuesdays the fallback would not pick (it says
+  the 9th), as in February and March 2026. Both stay hedged on the 9th until
+  ONS state them. On 16 March, European returns land on Easter Tuesday (30
+  March) and long-haul on 6 April, inside the English Easter holidays (about
+  26 March to 9 April); 13 April is after them. Later months use the fallback
+  until a monthly scheduled task adds each newly confirmed release.
 - **The scraping weights are ONS's 2026 weights, in part derived.** ONS combine
   short-haul 1m and 3m 50:50 and long-haul 1m/3m/6m 10:45:45 ("Special case
   aggregates in consumer prices", section 6), and the series weights they
@@ -1560,7 +1564,7 @@ uk-airfares/
 │   ├── export.py       Analytics JSON — how data leaves BigQuery
 │   ├── nowcast.py      RPI fares forecast: backtested, policy-adjusted, scraping-scored
 │   └── providers/      base.py · serpapi.py · travelpayouts.py · mock.py
-└── tests/              585 tests, no network required
+└── tests/              589 tests, no network required
 ```
 
 ## Non-goals
