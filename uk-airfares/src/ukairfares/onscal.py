@@ -329,6 +329,14 @@ RELEASE_DATES: dict[tuple[int, int], dt.date] = {
     (2027, 2): dt.date(2027, 3, 24),
     (2027, 3): dt.date(2027, 4, 21),
     (2027, 4): dt.date(2027, 5, 19),
+    # GOV.UK statistics announcements for May-September 2027, all "(confirmed)",
+    # last updated 20 November 2026 (read 25 December 2026). Each implies the
+    # Tuesday the fallback rule already picks.
+    (2027, 5): dt.date(2027, 6, 16),
+    (2027, 6): dt.date(2027, 7, 21),
+    (2027, 7): dt.date(2027, 8, 18),
+    (2027, 8): dt.date(2027, 9, 15),
+    (2027, 9): dt.date(2027, 10, 20),
 }
 
 #: Release day minus index day: a Wednesday five weeks after a Tuesday.
