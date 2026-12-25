@@ -49,6 +49,14 @@ class TestCalendar:
             dt.date(2027, 1, 12), dt.date(2027, 2, 16),
             dt.date(2027, 3, 16), dt.date(2027, 4, 13)]
 
+    def test_announced_releases_for_may_to_september_2027_agree_with_the_rule(self):
+        """16 Jun, 21 Jul, 18 Aug, 15 Sep and 20 Oct 2027: no departure moves."""
+        assert [release_index_day(2027, m) for m in range(5, 10)] == [
+            dt.date(2027, 5, 11), dt.date(2027, 6, 15), dt.date(2027, 7, 13),
+            dt.date(2027, 8, 10), dt.date(2027, 9, 14)]
+        for m in range(5, 10):
+            assert release_index_day(2027, m) == rule_index_day(2027, m), m
+
     def test_february_and_march_2027_are_3rd_tuesdays_the_rule_would_miss(self):
         assert rule_index_day(2027, 2) == dt.date(2027, 2, 9)
         assert rule_index_day(2027, 3) == dt.date(2027, 3, 9)

@@ -656,7 +656,7 @@ exchanging a token for your credentials — do not omit it.
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest                                    # 589 tests, no network
+python -m pytest                                    # 590 tests, no network
 DRY_RUN=1 FARE_PROVIDER=mock PYTHONPATH=src \
   python -m ukairfares.pull --scrape-date 2026-08-11 --dry-run-out /tmp/dry.ndjson
 ```
@@ -1460,8 +1460,11 @@ until there are six. November is scored on 16 December.
   the 9th), as in February and March 2026. Both stay hedged on the 9th until
   ONS state them. On 16 March, European returns land on Easter Tuesday (30
   March) and long-haul on 6 April, inside the English Easter holidays (about
-  26 March to 9 April); 13 April is after them. Later months use the fallback
-  until a monthly scheduled task adds each newly confirmed release.
+  26 March to 9 April); 13 April is after them. The May–September 2027
+  releases (16 June, 21 July, 18 August, 15 September, 20 October) put the
+  index days on 11 May, 15 June, 13 July, 10 August and 14 September, where the
+  fallback already had them. Later months use the fallback until a monthly
+  scheduled task adds each newly confirmed release.
 - **The scraping weights are ONS's 2026 weights, in part derived.** ONS combine
   short-haul 1m and 3m 50:50 and long-haul 1m/3m/6m 10:45:45 ("Special case
   aggregates in consumer prices", section 6), and the series weights they
@@ -1564,7 +1567,7 @@ uk-airfares/
 │   ├── export.py       Analytics JSON — how data leaves BigQuery
 │   ├── nowcast.py      RPI fares forecast: backtested, policy-adjusted, scraping-scored
 │   └── providers/      base.py · serpapi.py · travelpayouts.py · mock.py
-└── tests/              589 tests, no network required
+└── tests/              590 tests, no network required
 ```
 
 ## Non-goals
